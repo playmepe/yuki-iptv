@@ -67,7 +67,7 @@ class JellyfinClient implements PlaybackReporter {
   /// Jellyfin 12 n'accepte plus que l'en-tête Authorization.
   static Map<String, String> _headers(String deviceId, [String token = '']) => {
         'Authorization': 'MediaBrowser Client="Yuki Player", '
-            'Device="Yuki Player", DeviceId="$deviceId", Version="0.3.0"'
+            'Device="Yuki Player", DeviceId="$deviceId", Version="0.4.0"'
             '${token.isEmpty ? '' : ', Token="$token"'}',
         'Content-Type': 'application/json',
         'Accept': 'application/json',

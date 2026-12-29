@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app_state.dart';
+import 'equalizer_panel.dart';
 import 'gamepad.dart';
 import 'home_page.dart';
 import 'jellyfin_page.dart';
@@ -91,6 +92,8 @@ class _ShellState extends State<Shell> {
         player.step(-1);
       case PadCommand.nextTrack when current != null:
         player.step(1);
+      case PadCommand.equalizer:
+        showEqualizer(context, player.equalizer);
       case PadCommand.volumeUp:
         player.changeVolume(5);
       case PadCommand.volumeDown:

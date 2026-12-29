@@ -3,12 +3,14 @@
 
 import 'package:flutter/material.dart';
 
+import 'equalizer_panel.dart';
 import 'gamepad.dart';
 import 'media_widgets.dart';
 import 'navidrome.dart';
 import 'navidrome_page.dart' show formatDuration;
 import 'player_service.dart';
 import 'playlist_dialogs.dart';
+import 'visualizer.dart';
 import 'volume.dart';
 
 class _PlayButton extends StatelessWidget {
@@ -65,6 +67,7 @@ class MiniPlayer extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (wide) EqualizerButton(equalizer: player.equalizer),
                 if (isDesktop && wide) VolumeControl(player: player),
                 if (wide && client is NavidromeClient)
                   StarButton(client: client, id: song.mediaId),
@@ -90,14 +93,51 @@ class MiniPlayer extends StatelessWidget {
       );
 }
 
-class NowPlayingPage extends StatelessWidget {
+class NowPlayingPage extends StatefulWidget {
   const NowPlayingPage({super.key, required this.player});
 
   final PlayerService player;
 
   @override
+  State<NowPlayingPage> createState() => _NowPlayingPageState();
+}
+
+class _NowPlayingPageState extends State<NowPlayingPage> {
+  /// Remplace la pochette. Gardé d'une ouverture à l'autre.
+  static bool _visualizer = false;
+
+  /// Un seul visualiseur à la fois : chacun décode le titre.
+  bool _fullScreen = false;
+
+  PlayerService get player => widget.player;
+
+  Future<void> _openFullScreen() async {
+    setState(() => _fullScreen = true);
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => VisualizerPage(player: player),
+    ));
+    if (mounted) setState(() => _fullScreen = false);
+  }
+
+  @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Lecture en cours')),
+        appBar: AppBar(
+          title: const Text('Lecture en cours'),
+          actions: [
+            IconButton(
+              tooltip: _visualizer ? 'Afficher la pochette' : 'Visualiseur',
+              isSelected: _visualizer,
+              onPressed: () => setState(() => _visualizer = !_visualizer),
+              icon: const Icon(Icons.graphic_eq),
+            ),
+            IconButton(
+              tooltip: 'Visualiseur en plein écran',
+              onPressed: _openFullScreen,
+              icon: const Icon(Icons.fullscreen),
+            ),
+            EqualizerButton(equalizer: player.equalizer),
+          ],
+        ),
         body: SafeArea(
           child: ListenableBuilder(
             listenable: player,
@@ -112,12 +152,19 @@ class NowPlayingPage extends StatelessWidget {
                 padding: const EdgeInsets.all(24),
                 child: Column(children: [
                   Expanded(
-                    child: Center(
-                      child: AspectRatio(
-                        aspectRatio: 1,
-                        child: Cover(url: song.logo, icon: Icons.music_note),
-                      ),
-                    ),
+                    child: _visualizer
+                        ? _fullScreen
+                            ? const SizedBox.shrink()
+                            : Visualizer(player: player)
+                        : Center(
+                            child: AspectRatio(
+                              aspectRatio: 1,
+                              child: Cover(
+                                url: song.logo,
+                                icon: Icons.music_note,
+                              ),
+                            ),
+                          ),
                   ),
                   const SizedBox(height: 16),
                   Text(

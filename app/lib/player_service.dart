@@ -7,12 +7,14 @@ import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'equalizer.dart';
 import 'models.dart';
 import 'xtream.dart';
 
 class PlayerService extends ChangeNotifier {
   PlayerService() {
     controller = VideoController(player);
+    equalizer.addListener(_scheduleEqualizer);
     _subscriptions = [
       player.stream.error.listen((_) {
         error = 'Lecture impossible : flux indisponible ou format non géré.';
@@ -54,6 +56,23 @@ class PlayerService extends ChangeNotifier {
   late final List<StreamSubscription<dynamic>> _subscriptions;
 
   late final Timer _timer;
+
+  final equalizer = Equalizer();
+  Timer? _equalizerTimer;
+
+  /// Regroupe les changements pendant qu'un curseur bouge.
+  void _scheduleEqualizer() {
+    if (_equalizerTimer?.isActive ?? false) return;
+    _equalizerTimer = Timer(const Duration(milliseconds: 120), () async {
+      final platform = player.platform;
+      if (platform is! NativePlayer) return;
+      await platform.setProperty(
+        'replaygain-fallback',
+        equalizer.headroom.toStringAsFixed(1),
+      );
+      await platform.setProperty('af', equalizer.filter);
+    });
+  }
 
   Channel? current;
 
@@ -167,6 +186,8 @@ class PlayerService extends ChangeNotifier {
   @override
   void dispose() {
     _timer.cancel();
+    _equalizerTimer?.cancel();
+    equalizer.dispose();
     for (final s in _subscriptions) {
       s.cancel();
     }

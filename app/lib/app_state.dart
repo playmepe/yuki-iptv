@@ -44,6 +44,9 @@ class AppState extends ChangeNotifier {
 
   /// Volume retenu sur ordinateur, de 0 à 100.
   double volume = 100;
+
+  /// Réglages de l'égaliseur.
+  Map<String, dynamic>? equalizer;
   Source? active;
   Playlist? playlist;
   bool loading = false;
@@ -67,6 +70,7 @@ class AppState extends ChangeNotifier {
         ];
         favorites = (data['favorites'] as List).cast<String>().toSet();
         volume = (data['volume'] as num? ?? 100).toDouble();
+        equalizer = data['equalizer'] as Map<String, dynamic>?;
         for (final s in sources) {
           if (s.id == data['active']) active = s;
         }
@@ -122,7 +126,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _pending = Future.value();
-  Timer? _volumeTimer;
+  Timer? _saveTimer;
 
   /// Une écriture à la fois : elles partagent le même fichier temporaire.
   Future<void> _save() {
@@ -135,8 +139,17 @@ class AppState extends ChangeNotifier {
   void saveVolume(double value) {
     if (value == volume) return;
     volume = value;
-    _volumeTimer?.cancel();
-    _volumeTimer = Timer(const Duration(milliseconds: 500), _save);
+    _saveSoon();
+  }
+
+  void saveEqualizer(Map<String, dynamic> value) {
+    equalizer = value;
+    _saveSoon();
+  }
+
+  void _saveSoon() {
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 500), _save);
   }
 
   Future<void> _write() async {
@@ -146,6 +159,7 @@ class AppState extends ChangeNotifier {
         'sources': [for (final s in sources) s.toJson()],
         'favorites': favorites.toList(),
         'volume': volume,
+        'equalizer': equalizer,
         'active': active?.id,
         'accounts': [
           if (jellyfin != null) jellyfin!.account.toJson(),

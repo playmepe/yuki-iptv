@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'equalizer_panel.dart';
 import 'gamepad.dart';
 import 'models.dart';
 import 'player_service.dart';
@@ -45,6 +46,7 @@ class PlayerView extends StatelessWidget {
             ListTile(
               title: Text(channel.title, overflow: TextOverflow.ellipsis),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                EqualizerButton(equalizer: player.equalizer),
                 IconButton(
                   tooltip: 'Agrandir',
                   onPressed: onExpand,
@@ -178,6 +180,7 @@ class _PlayerPageState extends State<PlayerPage> {
             builder: (_, __) => Text(player.current?.title ?? ''),
           ),
           actions: [
+            EqualizerButton(equalizer: player.equalizer),
             IconButton(
               tooltip: 'Audio et sous-titres',
               onPressed: _showTracks,

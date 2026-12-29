@@ -175,6 +175,10 @@ class NavidromeClient extends ChangeNotifier implements PlaybackReporter {
     );
   }
 
+  /// Même titre en faible débit, pour le visualiseur.
+  String analysisUrl(Channel song) =>
+      _uri('stream', {'id': song.mediaId, 'maxBitRate': '64'}).toString();
+
   static Map<String, dynamic> _map(dynamic value) =>
       value is Map<String, dynamic> ? value : const {};
 

@@ -27,6 +27,7 @@ enum PadCommand {
   volumeDown,
   seekBack,
   seekForward,
+  equalizer,
 }
 
 /// Permet à une partie de l'écran de traiter une commande avant les autres.
@@ -76,6 +77,7 @@ class _GamepadNavigatorState extends State<GamepadNavigator> {
     GamepadButton.rightBumper: PadCommand.nextService,
     GamepadButton.start: PadCommand.playPause,
     GamepadButton.back: PadCommand.home,
+    GamepadButton.leftStick: PadCommand.equalizer,
   };
 
   /// Commande pour une valeur négative, puis positive.
