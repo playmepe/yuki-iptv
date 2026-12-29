@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'app_state.dart';
 import 'audio_handler.dart';
+import 'gamepad.dart';
 import 'player_service.dart';
 import 'shell.dart';
 
@@ -18,6 +19,10 @@ Future<void> main() async {
   final state = AppState(await getApplicationSupportDirectory());
   final player = PlayerService();
   await state.init();
+  if (isDesktop) {
+    await player.setVolume(state.volume);
+    player.player.stream.volume.listen(state.saveVolume);
+  }
   runApp(YukiApp(state: state, player: player));
   if (Platform.isAndroid) await startAudioHandler(player);
 }

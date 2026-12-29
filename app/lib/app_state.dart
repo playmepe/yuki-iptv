@@ -41,6 +41,9 @@ class AppState extends ChangeNotifier {
 
   List<Source> sources = [];
   Set<String> favorites = {};
+
+  /// Volume retenu sur ordinateur, de 0 à 100.
+  double volume = 100;
   Source? active;
   Playlist? playlist;
   bool loading = false;
@@ -63,6 +66,7 @@ class AppState extends ChangeNotifier {
             Source.fromJson(s as Map<String, dynamic>),
         ];
         favorites = (data['favorites'] as List).cast<String>().toSet();
+        volume = (data['volume'] as num? ?? 100).toDouble();
         for (final s in sources) {
           if (s.id == data['active']) active = s;
         }
@@ -117,12 +121,31 @@ class AppState extends ChangeNotifier {
     await _save();
   }
 
-  Future<void> _save() async {
+  Future<void> _pending = Future.value();
+  Timer? _volumeTimer;
+
+  /// Une écriture à la fois : elles partagent le même fichier temporaire.
+  Future<void> _save() {
+    final next = _pending.then((_) => _write());
+    _pending = next.catchError((Object _) {});
+    return next;
+  }
+
+  /// Enregistre le volume une fois le curseur immobile.
+  void saveVolume(double value) {
+    if (value == volume) return;
+    volume = value;
+    _volumeTimer?.cancel();
+    _volumeTimer = Timer(const Duration(milliseconds: 500), _save);
+  }
+
+  Future<void> _write() async {
     final temporary = File('${_settings.path}.tmp');
     await temporary.writeAsString(
       jsonEncode({
         'sources': [for (final s in sources) s.toJson()],
         'favorites': favorites.toList(),
+        'volume': volume,
         'active': active?.id,
         'accounts': [
           if (jellyfin != null) jellyfin!.account.toJson(),

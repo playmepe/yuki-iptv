@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'gamepad.dart';
 import 'models.dart';
 import 'player_service.dart';
 
@@ -103,6 +104,27 @@ class _PlayerPageState extends State<PlayerPage> {
     return KeyEventResult.handled;
   }
 
+  /// Manette, quand la vidéo est sélectionnée.
+  bool _onPad(PadCommand command) {
+    final player = widget.player;
+    final live = player.current?.kind == MediaKind.live;
+    switch (command) {
+      case PadCommand.activate:
+        player.player.playOrPause();
+      case PadCommand.up when live:
+        player.step(-1);
+      case PadCommand.down when live:
+        player.step(1);
+      case PadCommand.left when !live:
+        player.seekBy(const Duration(seconds: -10));
+      case PadCommand.right when !live:
+        player.seekBy(const Duration(seconds: 10));
+      default:
+        return false;
+    }
+    return true;
+  }
+
   void _showTracks() {
     final player = widget.player.player;
     String name(String id, String? title, String? language) {
@@ -175,7 +197,10 @@ class _PlayerPageState extends State<PlayerPage> {
         ),
         body: SafeArea(
           // Prend le focus pour que la télécommande agisse sur la lecture.
-          child: Focus(autofocus: true, child: PlayerView(player: player)),
+          child: PadHandler(
+            onCommand: _onPad,
+            child: Focus(autofocus: true, child: PlayerView(player: player)),
+          ),
         ),
       ),
     );

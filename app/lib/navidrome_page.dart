@@ -4,10 +4,12 @@
 import 'package:flutter/material.dart';
 
 import 'app_state.dart';
+import 'gamepad.dart';
 import 'media_widgets.dart';
 import 'models.dart';
 import 'navidrome.dart';
 import 'player_service.dart';
+import 'playlist_dialogs.dart';
 
 enum _Section {
   recent('Récents'),
@@ -29,7 +31,12 @@ void _openEntry(
   Navigator.of(context).push(MaterialPageRoute<void>(
     builder: (_) => entry.type == MusicType.artist
         ? Scaffold(
-            appBar: AppBar(title: Text(entry.name)),
+            appBar: AppBar(
+              title: Text(entry.name),
+              actions: [
+                StarButton(client: client, id: entry.id, type: entry.type),
+              ],
+            ),
             body: _EntryGrid(
               client: client,
               player: player,
@@ -61,7 +68,16 @@ class _EntryGrid extends StatelessWidget {
         aspectRatio: 0.76,
         itemBuilder: (context, items, index) {
           final entry = items[index];
-          return MediaCard(
+          return PadHandler(
+            onCommand: (command) {
+              if (command != PadCommand.favorite ||
+                  entry.type == MusicType.playlist) {
+                return false;
+              }
+              toggleStar(context, client, entry.id, entry.type);
+              return true;
+            },
+            child: MediaCard(
             title: entry.name,
             subtitle: entry.subtitle,
             cover: entry.cover,
@@ -71,6 +87,7 @@ class _EntryGrid extends StatelessWidget {
               MusicType.playlist => Icons.queue_music,
             },
             onTap: () => _openEntry(context, client, player, entry),
+            ),
           );
         },
       );
@@ -101,7 +118,7 @@ class _NavidromePageState extends State<NavidromePage> {
 
   @override
   Widget build(BuildContext context) {
-    final paged = _section.index <= _Section.favorites.index;
+    final paged = _section.index <= _Section.all.index;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Navidrome'),
@@ -136,51 +153,80 @@ class _NavidromePageState extends State<NavidromePage> {
                 ),
             ]),
           ),
+        if (_query.isEmpty && _section == _Section.playlists)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: FilledButton.icon(
+              onPressed: () => createPlaylist(context, client),
+              icon: const Icon(Icons.add),
+              label: const Text('Nouvelle playlist'),
+            ),
+          ),
         Expanded(
-          child: _query.isEmpty
-              ? _EntryGrid(
-                  key: ValueKey((_section, _version)),
-                  client: client,
-                  player: widget.player,
-                  pageSize: paged ? NavidromeClient.pageSize : null,
-                  load: (offset) => switch (_section) {
-                    _Section.recent => client.albums('newest', offset),
-                    _Section.all => client.albums('alphabeticalByName', offset),
-                    _Section.favorites => client.albums('starred', offset),
-                    _Section.artists => client.artists(),
-                    _Section.playlists => client.playlists(),
-                  },
-                )
-              : _SearchResults(
+          child: _query.isNotEmpty
+              ? _MixedResults(
                   key: ValueKey((_query, _version)),
                   client: client,
                   player: widget.player,
-                  query: _query,
-                ),
+                  load: () => client.search(_query),
+                )
+              : _section == _Section.favorites
+                  ? _MixedResults(
+                      key: ValueKey((_section, _version)),
+                      client: client,
+                      player: widget.player,
+                      load: client.favorites,
+                      playAll: true,
+                    )
+                  : ListenableBuilder(
+                      listenable: client,
+                      builder: (_, __) => _EntryGrid(
+                        key: ValueKey((
+                          _section,
+                          _version,
+                          _section == _Section.playlists
+                              ? client.playlistRevision
+                              : 0,
+                        )),
+                        client: client,
+                        player: widget.player,
+                        pageSize: paged ? NavidromeClient.pageSize : null,
+                        load: (offset) => switch (_section) {
+                          _Section.all =>
+                            client.albums('alphabeticalByName', offset),
+                          _Section.artists => client.artists(),
+                          _Section.playlists => client.playlists(),
+                          _ => client.albums('newest', offset),
+                        },
+                      ),
+                    ),
         ),
       ]),
     );
   }
 }
 
-class _SearchResults extends StatefulWidget {
-  const _SearchResults({
+/// Artistes, albums et titres : recherche ou favoris.
+class _MixedResults extends StatefulWidget {
+  const _MixedResults({
     super.key,
     required this.client,
     required this.player,
-    required this.query,
+    required this.load,
+    this.playAll = false,
   });
 
   final NavidromeClient client;
   final PlayerService player;
-  final String query;
+  final Future<(List<MusicEntry>, List<Channel>)> Function() load;
+  final bool playAll;
 
   @override
-  State<_SearchResults> createState() => _SearchResultsState();
+  State<_MixedResults> createState() => _MixedResultsState();
 }
 
-class _SearchResultsState extends State<_SearchResults> {
-  late final _results = widget.client.search(widget.query);
+class _MixedResultsState extends State<_MixedResults> {
+  late final _results = widget.load();
 
   @override
   Widget build(BuildContext context) =>
@@ -198,6 +244,8 @@ class _SearchResultsState extends State<_SearchResults> {
             return const Center(child: Text('Aucun résultat'));
           }
           return ListView(children: [
+            if (widget.playAll && songs.isNotEmpty)
+              _PlayAll(player: widget.player, songs: songs),
             for (final entry in entries)
               ListTile(
                 leading: Icon(entry.type == MusicType.artist
@@ -205,40 +253,120 @@ class _SearchResultsState extends State<_SearchResults> {
                     : Icons.album_outlined),
                 title: Text(entry.name),
                 subtitle: Text(entry.subtitle),
+                trailing: StarButton(
+                  client: widget.client,
+                  id: entry.id,
+                  type: entry.type,
+                ),
                 onTap: () =>
                     _openEntry(context, widget.client, widget.player, entry),
               ),
             for (final song in songs)
-              SongTile(song: song, queue: songs, player: widget.player),
+              SongTile(
+                client: widget.client,
+                song: song,
+                queue: songs,
+                player: widget.player,
+              ),
           ]);
         },
+      );
+}
+
+class _PlayAll extends StatelessWidget {
+  const _PlayAll({
+    required this.player,
+    required this.songs,
+    this.children = const [],
+  });
+
+  final PlayerService player;
+  final List<Channel> songs;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.all(12),
+        child: Wrap(spacing: 12, runSpacing: 8, children: [
+          FilledButton.icon(
+            autofocus: true,
+            onPressed: () => player.play(songs.first, songs),
+            icon: const Icon(Icons.play_arrow),
+            label: const Text('Tout lire'),
+          ),
+          OutlinedButton.icon(
+            onPressed: () {
+              final shuffled = [...songs]..shuffle();
+              player.play(shuffled.first, shuffled);
+            },
+            icon: const Icon(Icons.shuffle),
+            label: const Text('Aléatoire'),
+          ),
+          ...children,
+        ]),
       );
 }
 
 class SongTile extends StatelessWidget {
   const SongTile({
     super.key,
+    required this.client,
     required this.song,
     required this.queue,
     required this.player,
+    this.onRemove,
   });
 
+  final NavidromeClient client;
   final Channel song;
   final List<Channel> queue;
   final PlayerService player;
 
+  /// Retire le titre de la playlist affichée.
+  final VoidCallback? onRemove;
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: player,
-        builder: (_, __) {
+        builder: (context, _) {
           final selected = player.current?.mediaId == song.mediaId;
-          return ListTile(
-            selected: selected,
-            leading: Icon(selected ? Icons.graphic_eq : Icons.music_note),
-            title: Text(song.title),
-            subtitle: Text(song.group),
-            trailing: Text(formatDuration(song.duration)),
-            onTap: () => player.play(song, queue),
+          return PadHandler(
+            onCommand: (command) {
+              if (command != PadCommand.favorite) return false;
+              toggleStar(context, client, song.mediaId);
+              return true;
+            },
+            child: ListTile(
+              selected: selected,
+              leading: Icon(selected ? Icons.graphic_eq : Icons.music_note),
+              title: Text(song.title),
+              subtitle: Text(
+                [
+                  if (song.group.isNotEmpty) song.group,
+                  formatDuration(song.duration),
+                ].join(' · '),
+              ),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                StarButton(client: client, id: song.mediaId),
+                PopupMenuButton<VoidCallback>(
+                  tooltip: 'Plus d’actions',
+                  onSelected: (action) => action(),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: () =>
+                          addToPlaylist(context, client, [song.mediaId]),
+                      child: const Text('Ajouter à une playlist'),
+                    ),
+                    if (onRemove != null)
+                      PopupMenuItem(
+                        value: onRemove,
+                        child: const Text('Retirer de cette playlist'),
+                      ),
+                  ],
+                ),
+              ]),
+              onTap: () => player.play(song, queue),
+            ),
           );
         },
       );
@@ -266,44 +394,127 @@ class _SongsPage extends StatefulWidget {
 }
 
 class _SongsPageState extends State<_SongsPage> {
-  late final Future<List<Channel>> _songs = widget.client.songs(widget.entry);
+  late Future<List<Channel>> _songs = client.songs(entry);
+  late String _name = entry.name;
+
+  NavidromeClient get client => widget.client;
+  MusicEntry get entry => widget.entry;
+
+  void _reload() {
+    if (!mounted) return;
+    setState(() {
+      _songs = client.songs(entry);
+    });
+  }
+
+  Future<void> _remove(int index, Channel song) async {
+    await runChange(
+      context,
+      () => client.removeFromPlaylist(entry, index, song.mediaId),
+      'Titre retiré',
+    );
+    _reload();
+  }
+
+  Future<void> _rename() async {
+    final name = await askName(context, 'Renommer la playlist', _name);
+    if (name == null || !mounted) return;
+    final done =
+        await runChange(context, () => client.renamePlaylist(entry.id, name));
+    if (done && mounted) setState(() => _name = name);
+  }
+
+  Future<void> _delete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Supprimer « $_name » ?'),
+        content: const Text('La playlist sera supprimée du serveur. '
+            'Les titres restent dans votre bibliothèque.'),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final done = await runChange(
+      context,
+      () => client.deletePlaylist(entry.id),
+      'Playlist supprimée',
+    );
+    if (done && mounted) Navigator.of(context).pop();
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(widget.entry.name)),
+        appBar: AppBar(
+          title: Text(_name),
+          actions: [
+            if (entry.type == MusicType.album)
+              StarButton(client: client, id: entry.id, type: entry.type),
+            if (entry.editable) ...[
+              IconButton(
+                tooltip: 'Renommer',
+                onPressed: _rename,
+                icon: const Icon(Icons.edit_outlined),
+              ),
+              IconButton(
+                tooltip: 'Supprimer la playlist',
+                onPressed: _delete,
+                icon: const Icon(Icons.delete_outline),
+              ),
+            ],
+          ],
+        ),
         body: FutureBuilder<List<Channel>>(
           future: _songs,
           builder: (context, snapshot) {
             if (snapshot.hasError) {
-              return Center(child: Text(describeError(snapshot.error!)));
+              return ErrorRetry(
+                message: describeError(snapshot.error!),
+                onRetry: _reload,
+              );
             }
             final songs = snapshot.data;
             if (songs == null) {
               return const Center(child: CircularProgressIndicator());
             }
-            if (songs.isEmpty) return const Center(child: Text('Aucun titre'));
+            if (songs.isEmpty) {
+              return Center(
+                child: Text(entry.type == MusicType.playlist
+                    ? 'Playlist vide. Ajoutez des titres depuis un album '
+                        'ou une recherche.'
+                    : 'Aucun titre'),
+              );
+            }
             return ListView(children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Wrap(spacing: 12, runSpacing: 8, children: [
-                  FilledButton.icon(
-                    autofocus: true,
-                    onPressed: () => widget.player.play(songs.first, songs),
-                    icon: const Icon(Icons.play_arrow),
-                    label: const Text('Tout lire'),
+              _PlayAll(player: widget.player, songs: songs, children: [
+                OutlinedButton.icon(
+                  onPressed: () => addToPlaylist(
+                    context,
+                    client,
+                    [for (final s in songs) s.mediaId],
                   ),
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      final shuffled = [...songs]..shuffle();
-                      widget.player.play(shuffled.first, shuffled);
-                    },
-                    icon: const Icon(Icons.shuffle),
-                    label: const Text('Aléatoire'),
-                  ),
-                ]),
-              ),
-              for (final song in songs)
-                SongTile(song: song, queue: songs, player: widget.player),
+                  icon: const Icon(Icons.playlist_add),
+                  label: const Text('Ajouter à une playlist'),
+                ),
+              ]),
+              for (final (index, song) in songs.indexed)
+                SongTile(
+                  client: client,
+                  song: song,
+                  queue: songs,
+                  player: widget.player,
+                  onRemove: entry.editable ? () => _remove(index, song) : null,
+                ),
             ]);
           },
         ),

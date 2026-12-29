@@ -1,17 +1,22 @@
 // Copyright (c) 2026 contributeurs Yuki Player
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app_state.dart';
+import 'gamepad.dart';
 import 'home_page.dart';
 import 'jellyfin_page.dart';
 import 'login_page.dart';
 import 'models.dart';
 import 'music_player.dart';
+import 'navidrome.dart';
 import 'navidrome_page.dart';
 import 'player_service.dart';
+import 'playlist_dialogs.dart';
 import 'welcome_page.dart';
 
 /// Accueil, puis les services avec une barre pour passer de l'un à l'autre.
@@ -60,9 +65,70 @@ class _ShellState extends State<Shell> {
       navigator.pop();
     } else if (_service != null) {
       _select(null);
-    } else {
+    } else if (Platform.isAndroid) {
       SystemNavigator.pop();
     }
+  }
+
+  void _onPad(PadCommand command) {
+    final root = Navigator.of(context, rootNavigator: true);
+    // Faux si un lecteur ou une fenêtre recouvre les services.
+    final visible = ModalRoute.of(context)?.isCurrent ?? true;
+    final current = player.current;
+    switch (command) {
+      case PadCommand.back:
+        root.maybePop();
+      case PadCommand.home when visible:
+        _select(null);
+        _focusContent();
+      case PadCommand.previousService when visible:
+        _cycle(-1);
+      case PadCommand.nextService when visible:
+        _cycle(1);
+      case PadCommand.playPause when current != null:
+        player.player.playOrPause();
+      case PadCommand.previousTrack when current != null:
+        player.step(-1);
+      case PadCommand.nextTrack when current != null:
+        player.step(1);
+      case PadCommand.volumeUp:
+        player.changeVolume(5);
+      case PadCommand.volumeDown:
+        player.changeVolume(-5);
+      case PadCommand.seekBack
+          when current != null && current.kind != MediaKind.live:
+        player.seekBy(const Duration(seconds: -10));
+      case PadCommand.seekForward
+          when current != null && current.kind != MediaKind.live:
+        player.seekBy(const Duration(seconds: 10));
+      case PadCommand.favorite when current != null:
+        final client = current.reporter;
+        if (client is NavidromeClient) {
+          toggleStar(context, client, current.mediaId);
+        }
+      default:
+    }
+  }
+
+  void _cycle(int offset) {
+    final count = Service.values.length;
+    final index = _service == null
+        ? (offset > 0 ? 0 : count - 1)
+        : (_service!.index + offset) % count;
+    _select(Service.values[index]);
+    _focusContent();
+  }
+
+  /// Sélectionne un élément du service affiché, pour continuer à la manette.
+  void _focusContent() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final scope = _navigators[_service]?.currentState?.focusNode ??
+          FocusScope.of(context);
+      final nodes = scope.traversalDescendants
+          .where((node) => node is! FocusScopeNode && node.context != null);
+      if (nodes.isNotEmpty) nodes.first.requestFocus();
+    });
   }
 
   Future<void> _logout(SourceType type) async {
@@ -145,6 +211,9 @@ class _ShellState extends State<Shell> {
                 excluding: _service != service,
                 child: Navigator(
                   key: _navigators[service],
+                  // Télécommande et manette peuvent rejoindre la barre.
+                  routeDirectionalTraversalEdgeBehavior:
+                      TraversalEdgeBehavior.parentScope,
                   onGenerateRoute: (settings) => MaterialPageRoute<void>(
                     settings: settings,
                     builder: (_) => _root(service),
@@ -162,7 +231,9 @@ class _ShellState extends State<Shell> {
     final index = _service == null ? 0 : _service!.index + 1;
     void onDestination(int i) => _select(i == 0 ? null : Service.values[i - 1]);
 
-    return PopScope(
+    return GamepadNavigator(
+      onCommand: _onPad,
+      child: PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
@@ -211,6 +282,7 @@ class _ShellState extends State<Shell> {
                     NavigationDestination(icon: Icon(s.icon), label: s.label),
                 ],
               ),
+        ),
       ),
     );
   }

@@ -3,9 +3,13 @@
 
 import 'package:flutter/material.dart';
 
+import 'gamepad.dart';
 import 'media_widgets.dart';
+import 'navidrome.dart';
 import 'navidrome_page.dart' show formatDuration;
 import 'player_service.dart';
+import 'playlist_dialogs.dart';
+import 'volume.dart';
 
 class _PlayButton extends StatelessWidget {
   const _PlayButton({required this.player, this.size});
@@ -41,6 +45,8 @@ class MiniPlayer extends StatelessWidget {
         builder: (context, _) {
           final song = player.current;
           if (song == null || !song.isMusic) return const SizedBox.shrink();
+          final client = song.reporter;
+          final wide = MediaQuery.sizeOf(context).width >= 700;
           return Material(
             color: Theme.of(context).colorScheme.surfaceContainerHigh,
             child: ListTile(
@@ -59,6 +65,9 @@ class MiniPlayer extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (isDesktop && wide) VolumeControl(player: player),
+                if (wide && client is NavidromeClient)
+                  StarButton(client: client, id: song.mediaId),
                 _PlayButton(player: player),
                 IconButton(
                   tooltip: 'Suivant',
@@ -98,6 +107,7 @@ class NowPlayingPage extends StatelessWidget {
                 return const Center(child: Text('Aucune lecture'));
               }
               final theme = Theme.of(context).textTheme;
+              final client = song.reporter;
               return Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(children: [
@@ -141,6 +151,22 @@ class NowPlayingPage extends StatelessWidget {
                       icon: const Icon(Icons.skip_next),
                     ),
                   ]),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (client is NavidromeClient) ...[
+                        StarButton(client: client, id: song.mediaId),
+                        IconButton(
+                          tooltip: 'Ajouter à une playlist',
+                          onPressed: () =>
+                              addToPlaylist(context, client, [song.mediaId]),
+                          icon: const Icon(Icons.playlist_add),
+                        ),
+                      ],
+                      if (isDesktop) VolumeControl(player: player, width: 200),
+                    ],
+                  ),
                 ]),
               );
             },

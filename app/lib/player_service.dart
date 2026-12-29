@@ -112,6 +112,21 @@ class PlayerService extends ChangeNotifier {
     if (channel.autoNext && played) await step(1, wrap: false);
   }
 
+  double _audible = 100;
+
+  /// Volume de 0 à 100.
+  Future<void> setVolume(double volume) =>
+      player.setVolume(volume.clamp(0.0, 100.0));
+
+  Future<void> changeVolume(double offset) =>
+      setVolume(player.state.volume + offset);
+
+  Future<void> toggleMute() async {
+    final volume = player.state.volume;
+    if (volume > 0) _audible = volume;
+    await setVolume(volume > 0 ? 0 : _audible);
+  }
+
   Future<void> seekBy(Duration offset) async {
     final target = player.state.position + offset;
     await player.seek(target < Duration.zero ? Duration.zero : target);

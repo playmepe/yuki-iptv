@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_state.dart';
+import 'gamepad.dart';
 import 'models.dart';
 import 'player_page.dart';
 import 'player_service.dart';
@@ -209,7 +210,13 @@ class _HomePageState extends State<HomePage> {
                 itemExtent: 60,
                 itemBuilder: (context, index) {
                   final channel = visible[index];
-                  return ListTile(
+                  return PadHandler(
+                    onCommand: (command) {
+                      if (command != PadCommand.favorite) return false;
+                      state.toggleFavorite(channel);
+                      return true;
+                    },
+                    child: ListTile(
                     selected: player.current?.key == channel.key,
                     leading: ChannelLogo(channel: channel),
                     title: Text(
@@ -235,6 +242,7 @@ class _HomePageState extends State<HomePage> {
                     ),
                     onTap: () => _activate(channel, visible, wide),
                     onLongPress: () => state.toggleFavorite(channel),
+                    ),
                   );
                 },
               ),

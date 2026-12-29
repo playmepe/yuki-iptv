@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'models.dart';
@@ -21,6 +22,7 @@ class MusicEntry {
     required this.name,
     this.subtitle = '',
     this.cover = '',
+    this.editable = false,
   });
 
   final String id;
@@ -28,16 +30,35 @@ class MusicEntry {
   final String name;
   final String subtitle;
   final String cover;
+
+  /// Playlist que ce compte peut modifier.
+  final bool editable;
 }
 
 /// Client de l'API Subsonic, que Navidrome implémente.
-class NavidromeClient implements PlaybackReporter {
+class NavidromeClient extends ChangeNotifier implements PlaybackReporter {
   NavidromeClient(this.account, this._client);
 
   final Source account;
   final http.Client _client;
 
   static const pageSize = 60;
+
+  final _starred = <String>{};
+
+  /// Change à chaque création, modification ou suppression de playlist.
+  int playlistRevision = 0;
+
+  bool isStarred(String id) => _starred.contains(id);
+
+  void _readStar(Map<String, dynamic> item) {
+    final id = text(item['id']);
+    if (item['starred'] == null) {
+      _starred.remove(id);
+    } else {
+      _starred.add(id);
+    }
+  }
 
   static Future<Source> login(
     http.Client client,
@@ -71,7 +92,7 @@ class NavidromeClient implements PlaybackReporter {
     return account;
   }
 
-  Uri _uri(String method, [Map<String, String> query = const {}]) =>
+  Uri _uri(String method, [Map<String, dynamic> query = const {}]) =>
       Uri.parse('${account.url}/rest/$method.view').replace(queryParameters: {
         'u': account.username,
         't': account.password,
@@ -84,7 +105,7 @@ class NavidromeClient implements PlaybackReporter {
 
   Future<Map<String, dynamic>> _get(
     String method, [
-    Map<String, String> query = const {},
+    Map<String, dynamic> query = const {},
   ]) async {
     final response = await _client
         .get(_uri(method, query))
@@ -100,9 +121,12 @@ class NavidromeClient implements PlaybackReporter {
     if (data['status'] != 'ok') {
       final error = data['error'];
       final code = error is Map ? error['code'] : null;
-      throw SourceException(code == 40
-          ? 'Utilisateur ou mot de passe refusé'
-          : 'Navidrome a refusé la demande (code $code)');
+      throw SourceException(switch (code) {
+        40 => 'Utilisateur ou mot de passe refusé',
+        50 => 'Votre compte n’a pas le droit de faire cette modification',
+        70 => 'Élément introuvable sur le serveur',
+        _ => 'Navidrome a refusé la demande (code $code)',
+      });
     }
     return data;
   }
@@ -111,41 +135,50 @@ class NavidromeClient implements PlaybackReporter {
       ? ''
       : _uri('getCoverArt', {'id': text(id), 'size': '400'}).toString();
 
-  MusicEntry _album(Map<String, dynamic> a) => MusicEntry(
-        id: text(a['id']),
-        type: MusicType.album,
-        name: text(a['name']),
-        subtitle: text(a['artist']),
-        cover: _cover(a['coverArt']),
-      );
+  MusicEntry _album(Map<String, dynamic> a) {
+    _readStar(a);
+    return MusicEntry(
+      id: text(a['id']),
+      type: MusicType.album,
+      name: text(a['name']),
+      subtitle: text(a['artist']),
+      cover: _cover(a['coverArt']),
+    );
+  }
 
-  MusicEntry _artist(Map<String, dynamic> a) => MusicEntry(
-        id: text(a['id']),
-        type: MusicType.artist,
-        name: text(a['name']),
-        subtitle: a['albumCount'] == null ? '' : '${a['albumCount']} album(s)',
-        cover: _cover(a['coverArt']),
-      );
+  MusicEntry _artist(Map<String, dynamic> a) {
+    _readStar(a);
+    return MusicEntry(
+      id: text(a['id']),
+      type: MusicType.artist,
+      name: text(a['name']),
+      subtitle: a['albumCount'] == null ? '' : '${a['albumCount']} album(s)',
+      cover: _cover(a['coverArt']),
+    );
+  }
 
-  Channel _song(Map<String, dynamic> s) => Channel(
-        title: text(s['title']),
-        url: _uri('stream', {'id': text(s['id'])}).toString(),
-        kind: MediaKind.music,
-        logo: _cover(s['coverArt']),
-        group: text(s['artist']),
-        album: text(s['album']),
-        mediaId: text(s['id']),
-        duration: Duration(
-          seconds: s['duration'] is num ? (s['duration'] as num).toInt() : 0,
-        ),
-        autoNext: true,
-        reporter: this,
-      );
+  Channel _song(Map<String, dynamic> s) {
+    _readStar(s);
+    return Channel(
+      title: text(s['title']),
+      url: _uri('stream', {'id': text(s['id'])}).toString(),
+      kind: MediaKind.music,
+      logo: _cover(s['coverArt']),
+      group: text(s['artist']),
+      album: text(s['album']),
+      mediaId: text(s['id']),
+      duration: Duration(
+        seconds: s['duration'] is num ? (s['duration'] as num).toInt() : 0,
+      ),
+      autoNext: true,
+      reporter: this,
+    );
+  }
 
   static Map<String, dynamic> _map(dynamic value) =>
       value is Map<String, dynamic> ? value : const {};
 
-  /// [order] : newest, alphabeticalByName ou starred.
+  /// [order] : newest ou alphabeticalByName.
   Future<List<MusicEntry>> albums(String order, int offset) async {
     final data = await _get('getAlbumList2', {
       'type': order,
@@ -178,6 +211,10 @@ class NavidromeClient implements PlaybackReporter {
           name: text(p['name']),
           subtitle: '${p['songCount'] ?? 0} titre(s)',
           cover: _cover(p['coverArt']),
+          // Les anciens serveurs n'envoient pas « readonly ».
+          editable: p['readonly'] is bool
+              ? p['readonly'] == false
+              : p['owner'] == account.username,
         ),
     ];
   }
@@ -198,7 +235,14 @@ class NavidromeClient implements PlaybackReporter {
       'albumCount': '20',
       'songCount': '50',
     });
-    final result = _map(data['searchResult3']);
+    return _results(data['searchResult3']);
+  }
+
+  Future<(List<MusicEntry>, List<Channel>)> favorites() async =>
+      _results((await _get('getStarred2'))['starred2']);
+
+  (List<MusicEntry>, List<Channel>) _results(dynamic value) {
+    final result = _map(value);
     return (
       [
         ...maps(result['artist']).map(_artist),
@@ -206,6 +250,81 @@ class NavidromeClient implements PlaybackReporter {
       ],
       maps(result['song']).map(_song).toList(),
     );
+  }
+
+  /// [type] est null pour un titre.
+  Future<void> toggleStar(String id, [MusicType? type]) async {
+    final starred = isStarred(id);
+    final parameter = switch (type) {
+      MusicType.album => 'albumId',
+      MusicType.artist => 'artistId',
+      _ => 'id',
+    };
+    void apply(bool value) {
+      value ? _starred.add(id) : _starred.remove(id);
+      notifyListeners();
+    }
+
+    apply(!starred);
+    try {
+      await _get(starred ? 'unstar' : 'star', {parameter: id});
+    } catch (_) {
+      apply(starred);
+      rethrow;
+    }
+  }
+
+  void _playlistsChanged() {
+    playlistRevision++;
+    notifyListeners();
+  }
+
+  Future<void> createPlaylist(String name, List<String> songIds) async {
+    final data = await _get('createPlaylist', {'name': name});
+    // Ajoutés ensuite par lots, pour ne pas dépasser la longueur d'une adresse.
+    if (songIds.isNotEmpty) {
+      await addToPlaylist(text(_map(data['playlist'])['id']), songIds);
+    }
+    _playlistsChanged();
+  }
+
+  Future<void> addToPlaylist(String id, List<String> songIds) async {
+    for (var i = 0; i < songIds.length; i += 50) {
+      await _get('updatePlaylist', {
+        'playlistId': id,
+        'songIdToAdd': songIds.skip(i).take(50).toList(),
+      });
+    }
+    _playlistsChanged();
+  }
+
+  Future<void> renamePlaylist(String id, String name) async {
+    await _get('updatePlaylist', {'playlistId': id, 'name': name});
+    _playlistsChanged();
+  }
+
+  /// Le serveur retire un titre par sa position : on vérifie qu'elle n'a pas
+  /// changé entre-temps.
+  Future<void> removeFromPlaylist(
+    MusicEntry playlist,
+    int index,
+    String songId,
+  ) async {
+    final current = await songs(playlist);
+    if (index >= current.length || current[index].mediaId != songId) {
+      throw const SourceException(
+          'La playlist a changé : actualisez avant de réessayer.');
+    }
+    await _get('updatePlaylist', {
+      'playlistId': playlist.id,
+      'songIndexToRemove': '$index',
+    });
+    _playlistsChanged();
+  }
+
+  Future<void> deletePlaylist(String id) async {
+    await _get('deletePlaylist', {'id': id});
+    _playlistsChanged();
   }
 
   @override
