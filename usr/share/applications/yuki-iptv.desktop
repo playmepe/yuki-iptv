@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=yuki-iptv
-Comment=IPTV player
-Comment[ru]=IPTV плеер
-Exec=yuki-iptv
-Icon=yuki-iptv
-Categories=AudioVideo;Video;Player;Recorder;TV;
-Keywords=Television;Stream;

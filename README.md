@@ -1,66 +1,147 @@
-# yuki-iptv
-### IPTV player with EPG support (Astroncia IPTV fork)
+<p align="center">
+  <img src="branding/logo.png" width="140" alt="Logo de RATEL : une tête de ratel stylisée">
+</p>
 
-[![Screenshot](https://gist.githubusercontent.com/yuki-chan-nya/c37f80c2cb00afbdbd98959186e1ab80/raw/d990f212d8e9a5170f800aafdfc82333f9264e31/yuki-iptv.png)](https://gist.githubusercontent.com/yuki-chan-nya/c37f80c2cb00afbdbd98959186e1ab80/raw/d990f212d8e9a5170f800aafdfc82333f9264e31/yuki-iptv.png)
+<h1 align="center">RATEL</h1>
 
-⚠️ Disclaimer: yuki-iptv doesn't provide any playlists or other digital content.  
-The channels and pictures in the screenshots are for demonstration purposes only.
+<p align="center">
+  Jellyfin, Navidrome et IPTV dans une seule application,<br>
+  pour Android, Android TV, Windows et Linux.
+</p>
 
-## Download
-pip install pillow (en manjaro linux instalar esta dependencia)
-[.deb packages](https://github.com/yuki-iptv/yuki-iptv/releases)
+<p align="center">
+  <a href="https://github.com/soafone-sketch/ratel/releases/latest"><b>Télécharger la dernière version</b></a>
+</p>
 
-[Ubuntu Launchpad PPA (stable version)](https://launchpad.net/~yuki-iptv/+archive/ubuntu/yuki-iptv-stable)
+<!-- captures -->
 
-[Ubuntu Launchpad PPA (development version)](https://launchpad.net/~yuki-iptv/+archive/ubuntu/yuki-iptv-develop)
+## Fonctions
 
-## Features
+**Partout**
 
-- M3u / M3u8 / XSPF playlists support
-- XTream API support
-- Viewing unencrypted streams UDP (multicast), HTTP, HLS (M3u8)
-- Save channels as favorites
-- Stream recording
-- Hotkeys
-- Channel search
-- TV program (EPG) support in XMLTV and JTV formats
-- Display of technical information - video / audio codec, bitrate, resolution
-- Channel groups (from playlist and custom)
-- Hide channels
-- Sorting channels
-- Video settings for each channel - contrast, brightness, hue, saturation, gamma
-- Change user agent / HTTP Referer for each channel
-- M3u playlist editor
-- TV archive / catchup
-- MPRIS support
-- and many more...
+- Choix du service au lancement, puis passage de l'un à l'autre par une barre
+- Égaliseur dix bandes en surimpression, avec préréglages
+- Télécommande sur Android TV, manette de type Xbox sur Windows et Linux
 
-## License
+**Jellyfin**
 
-```monospace
-yuki-iptv is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
+- Bibliothèques, recherche, reprise de lecture, épisode suivant automatique
+- Choix de la piste audio et des sous-titres
 
-yuki-iptv is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
+**Navidrome**
 
-You should have received a copy of the GNU General Public License
-along with yuki-iptv. If not, see <https://www.gnu.org/licenses/>.
+- Albums, artistes, recherche, lecture aléatoire
+- Favoris, création et modification de playlists
+- Visualiseur de musique : barres, onde ou cercle
+- Lecture en arrière-plan sur Android, volume réglable sur ordinateur
+
+**Xtream et playlists**
+
+- Comptes Xtream, playlists M3U/M3U8 et XSPF, par adresse ou fichier
+- Direct, films et séries, groupes, recherche et favoris
+- Relance automatique quand un direct coupe
+
+RATEL ne fournit aucune chaîne ni aucun contenu : il lit vos serveurs et vos playlists.
+
+## Installation
+
+Les fichiers sont sur la page [Releases](https://github.com/soafone-sketch/ratel/releases/latest).
+
+### Android et Android TV
+
+Android 7.0 ou plus récent.
+
+1. Téléchargez `ratel-android.apk` sur l'appareil.
+2. Ouvrez le fichier et autorisez l'installation depuis cette source.
+
+Sur Android TV, transférez le fichier avec une clé USB ou une application d'envoi de fichiers.
+
+Si une mise à jour est refusée, désinstallez d'abord l'ancienne version. Vos comptes seront alors à ressaisir.
+
+### Windows
+
+Windows 10 ou plus récent, 64 bits.
+
+1. Téléchargez `ratel-windows.zip` et décompressez-le entièrement.
+2. Lancez `ratel.exe` dans le dossier `RATEL`.
+
+L'application n'est pas signée : si SmartScreen s'affiche, choisissez « Informations complémentaires », puis « Exécuter quand même ».
+
+### Linux
+
+Distribution 64 bits récente, avec libmpv 2 : Ubuntu 24.04, Debian 13, Fedora 40, Arch ou plus récent.
+
+1. Installez mpv :
+
+   ```sh
+   sudo apt install mpv                # Ubuntu, Debian, Mint
+   sudo dnf install mpv-libs           # Fedora
+   sudo pacman -S mpv                  # Arch, Manjaro
+   ```
+
+2. Téléchargez `ratel-linux.tar.gz`, puis :
+
+   ```sh
+   tar -xzf ratel-linux.tar.gz
+   ./ratel/install.sh
+   ```
+
+RATEL apparaît dans le menu des applications. Pour l'essayer sans l'installer, lancez `./ratel/ratel`. Pour le retirer : `./ratel/install.sh --uninstall`.
+
+## Manette (Windows et Linux)
+
+| Commande | Action |
+|---|---|
+| Croix ou stick gauche | Se déplacer |
+| A / B | Valider / revenir |
+| LB / RB | Service précédent / suivant |
+| LT / RT | Titre ou chaîne précédent / suivant |
+| X ou Menu | Lecture / pause |
+| Y | Favori |
+| Stick droit | Volume (vertical), avancer ou reculer (horizontal) |
+| Clic du stick gauche | Égaliseur |
+| Affichage | Accueil |
+
+La saisie de texte demande un clavier.
+
+## Vos données
+
+Comptes et réglages restent sur l'appareil, sans chiffrement. Pour Jellyfin et Navidrome, seul un jeton de connexion est gardé, jamais le mot de passe. Les identifiants Xtream et les adresses de playlists sont gardés tels quels.
+
+Le visualiseur télécharge le titre une seconde fois, en qualité réduite si le serveur sait convertir. À éviter avec un forfait mobile limité.
+
+## Du lecteur IPTV à RATEL
+
+1. **Astroncia IPTV** : le lecteur IPTV d'origine, pour Linux, écrit en Python et Qt.
+2. **yuki-iptv** (2023) : sa suite, par yuki-chan-nya, avec guide TV, replay et enregistrement. Ce dépôt est issu de la version 0.0.5, par le fork de [playmepe](https://github.com/playmepe/yuki-iptv).
+3. **Réécriture en Flutter** (décembre 2026) : l'ancienne interface ne pouvait pas fonctionner sur Android. Les lecteurs de playlists M3U et XSPF ont été portés, et des tests vérifient que les M3U donnent le même résultat qu'avant.
+4. **Jellyfin et Navidrome** : le lecteur IPTV devient un lecteur pour tous vos médias.
+5. **RATEL** : un nouveau nom pour un projet qui n'est plus seulement un lecteur IPTV. Le ratel est un petit animal réputé ne reculer devant rien.
+
+L'ancien code Python reste dans l'[historique Git](https://github.com/soafone-sketch/ratel/tree/8fea2f14a46f8cc0b915bafa7e8d2eb08effd963). Le détail des versions est dans [CHANGELOG.md](CHANGELOG.md).
+
+**Pas encore repris de yuki-iptv :** guide TV, replay, enregistrement, réglages d'image par chaîne, éditeur de playlists.
+
+## Compiler
+
+Il faut [Flutter](https://docs.flutter.dev/get-started/install) (version stable) et Python 3. Les dossiers propres à chaque système sont générés, par exemple pour Linux :
+
+```sh
+flutter create --org fr.soafone --project-name ratel --platforms=linux .
+python3 packaging/prepare.py linux
+flutter run -d linux
 ```
 
-[Clarification](https://github.com/yuki-chan-nya/yuki-iptv/blob/master/LICENSE-NOTICE.txt)
+Remplacez `linux` par `android` ou `windows` selon le cas. Les tests se lancent avec `flutter test`.
 
-```monospace
-The Font Awesome pictograms are licensed under the CC BY 4.0 License.
-https://fontawesome.com/
-https://creativecommons.org/licenses/by/4.0/
-```
+Pour publier une version : mettez à jour `pubspec.yaml` et `CHANGELOG.md`, puis lancez le workflow **RATEL** depuis l'onglet Actions en cochant la publication.
 
-## Localization
+## Licence
 
-To help with localization you can use [Crowdin](https://crowdin.com/project/yuki-iptv) or create pull request with translated .po file.  
-To add a new language, write me on the Crowdin page.
+RATEL est distribué sous licence [GPL-3.0 ou ultérieure](COPYING), comme yuki-iptv.
+
+- Copyright 2021-2022 Astroncia
+- Copyright 2023 yuki-chan-nya
+- Copyright 2026 contributeurs RATEL
+
+Les mentions d'origine sont conservées dans [`licenses/`](licenses).
