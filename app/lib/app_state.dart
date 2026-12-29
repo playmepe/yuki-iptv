@@ -8,7 +8,9 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import 'jellyfin.dart';
 import 'models.dart';
+import 'navidrome.dart';
 import 'parsers.dart';
 import 'xtream.dart';
 
@@ -43,6 +45,8 @@ class AppState extends ChangeNotifier {
   Playlist? playlist;
   bool loading = false;
   String? error;
+  JellyfinClient? jellyfin;
+  NavidromeClient? navidrome;
   int _request = 0;
 
   File get _settings => File('${directory.path}/settings.json');
@@ -62,13 +66,55 @@ class AppState extends ChangeNotifier {
         for (final s in sources) {
           if (s.id == data['active']) active = s;
         }
+        for (final s in data['accounts'] as List? ?? const []) {
+          _attach(Source.fromJson(s as Map<String, dynamic>));
+        }
       }
     } catch (_) {
       error = 'Réglages illisibles : ajoutez à nouveau votre source.';
     }
+    notifyListeners();
+  }
+
+  /// Charge la dernière source IPTV à la première ouverture de cet onglet.
+  Future<void> openIptv() async {
+    if (playlist != null || loading) return;
     final source = active ?? (sources.isEmpty ? null : sources.first);
     if (source != null) await select(source);
+  }
+
+  void _attach(Source account) {
+    if (account.type == SourceType.jellyfin) {
+      jellyfin = JellyfinClient(account, _client);
+    } else {
+      navidrome = NavidromeClient(account, _client);
+    }
+  }
+
+  /// Connecte Jellyfin ou Navidrome. Seul un jeton est conservé.
+  Future<void> login(
+    SourceType type,
+    String url,
+    String username,
+    String password,
+  ) async {
+    _attach(type == SourceType.jellyfin
+        ? await JellyfinClient.login(_client, url, username, password)
+        : await NavidromeClient.login(_client, url, username, password));
     notifyListeners();
+    await _save();
+  }
+
+  Future<void> logout(SourceType type) async {
+    if (type == SourceType.jellyfin) {
+      final client = jellyfin;
+      jellyfin = null;
+      unawaited(client?.logout());
+    } else {
+      navidrome = null;
+    }
+    notifyListeners();
+    await _save();
   }
 
   Future<void> _save() async {
@@ -78,6 +124,10 @@ class AppState extends ChangeNotifier {
         'sources': [for (final s in sources) s.toJson()],
         'favorites': favorites.toList(),
         'active': active?.id,
+        'accounts': [
+          if (jellyfin != null) jellyfin!.account.toJson(),
+          if (navidrome != null) navidrome!.account.toJson(),
+        ],
       }),
       flush: true,
     );
@@ -136,6 +186,9 @@ class AppState extends ChangeNotifier {
       case SourceType.file:
         throw const SourceException(
             'Pour mettre à jour un fichier, ajoutez-le à nouveau.');
+      case SourceType.jellyfin:
+      case SourceType.navidrome:
+        throw const SourceException('Source IPTV invalide');
       case SourceType.url:
         final uri = Uri.tryParse(source.url.trim());
         if (uri == null || !uri.isScheme('http') && !uri.isScheme('https')) {

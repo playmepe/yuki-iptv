@@ -8,16 +8,18 @@ import 'package:media_kit/media_kit.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'app_state.dart';
-import 'home_page.dart';
+import 'audio_handler.dart';
 import 'player_service.dart';
+import 'shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   final state = AppState(await getApplicationSupportDirectory());
   final player = PlayerService();
-  runApp(YukiApp(state: state, player: player));
   await state.init();
+  runApp(YukiApp(state: state, player: player));
+  if (Platform.isAndroid) await startAudioHandler(player);
 }
 
 class YukiApp extends StatefulWidget {
@@ -38,7 +40,9 @@ class _YukiAppState extends State<YukiApp> {
     super.initState();
     _lifecycle = AppLifecycleListener(onHide: () {
       // Sur ordinateur, réduire la fenêtre ne coupe pas la lecture.
-      if (Platform.isAndroid) widget.player.player.pause();
+      // La musique, elle, continue en arrière-plan.
+      final music = widget.player.current?.isMusic ?? false;
+      if (Platform.isAndroid && !music) widget.player.player.pause();
     });
   }
 
@@ -58,8 +62,10 @@ class _YukiAppState extends State<YukiApp> {
           seedColor: const Color(0xFF3F7CAC),
           brightness: Brightness.dark,
         ),
+        // Visible de loin, pour la télécommande.
+        focusColor: const Color(0x553F7CAC),
       ),
-      home: HomePage(state: widget.state, player: widget.player),
+      home: Shell(state: widget.state, player: widget.player),
     );
   }
 }

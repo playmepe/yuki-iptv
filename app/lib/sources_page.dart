@@ -7,17 +7,22 @@ import 'package:flutter/material.dart';
 import 'app_state.dart';
 import 'models.dart';
 
+/// Renvoie true si une source a été ajoutée.
+Future<bool> showAddSource(BuildContext context, AppState state) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (_) => _AddSourceDialog(state: state),
+    ) ??
+    false;
+
 class SourcesPage extends StatelessWidget {
   const SourcesPage({super.key, required this.state});
 
   final AppState state;
 
   Future<void> _add(BuildContext context) async {
-    final added = await showDialog<bool>(
-      context: context,
-      builder: (_) => _AddSourceDialog(state: state),
-    );
-    if (added == true && context.mounted) Navigator.of(context).pop();
+    final added = await showAddSource(context, state);
+    if (added && context.mounted) Navigator.of(context).pop();
   }
 
   Future<void> _remove(BuildContext context, Source source) async {
@@ -58,7 +63,7 @@ class SourcesPage extends StatelessWidget {
               leading: Icon(switch (source.type) {
                 SourceType.url => Icons.link,
                 SourceType.file => Icons.insert_drive_file_outlined,
-                SourceType.xtream => Icons.dns_outlined,
+                _ => Icons.dns_outlined,
               }),
               title: Text(source.name),
               onTap: () {
@@ -91,7 +96,7 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
   final _url = TextEditingController();
   final _username = TextEditingController();
   final _password = TextEditingController();
-  SourceType _type = SourceType.url;
+  SourceType _type = SourceType.xtream;
   XFile? _file;
   String? _error;
   bool _busy = false;
@@ -118,6 +123,7 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
       SourceType.xtream => url.isEmpty ||
           _username.text.trim().isEmpty ||
           _password.text.isEmpty,
+      _ => true,
     };
     if (missing) {
       setState(() => _error = 'Remplissez tous les champs.');
@@ -165,9 +171,9 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Wrap(spacing: 8, children: [
               for (final (type, label) in const [
-                (SourceType.url, 'Adresse'),
-                (SourceType.file, 'Fichier'),
                 (SourceType.xtream, 'Xtream'),
+                (SourceType.url, 'Adresse M3U'),
+                (SourceType.file, 'Fichier M3U'),
               ])
                 ChoiceChip(
                   label: Text(label),

@@ -1,7 +1,14 @@
 // Copyright (c) 2021, 2022 Astroncia; 2023 yuki-chan-nya; 2026 contributeurs Yuki Player
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-enum MediaKind { live, movie, series }
+enum MediaKind { live, movie, series, music }
+
+/// Informe un serveur de l'avancement de la lecture.
+abstract interface class PlaybackReporter {
+  Future<void> started(Channel channel, Duration position);
+  Future<void> progress(Channel channel, Duration position, bool paused);
+  Future<void> stopped(Channel channel, Duration position);
+}
 
 class Channel {
   Channel({
@@ -20,6 +27,12 @@ class Channel {
     this.referer = '',
     this.seriesId = '',
     this.episodes = const [],
+    this.mediaId = '',
+    this.album = '',
+    this.start = Duration.zero,
+    this.duration = Duration.zero,
+    this.autoNext = false,
+    this.reporter,
   });
 
   final String title;
@@ -43,6 +56,19 @@ class Channel {
 
   /// Épisodes d'une série trouvée dans une playlist M3U.
   final List<Channel> episodes;
+
+  // Les champs suivants viennent de Jellyfin ou Navidrome et ne sont pas mis
+  // en cache.
+  final String mediaId;
+  final String album;
+  final Duration start;
+  final Duration duration;
+
+  /// Passe à l'élément suivant à la fin de la lecture.
+  final bool autoNext;
+  final PlaybackReporter? reporter;
+
+  bool get isMusic => kind == MediaKind.music;
 
   bool get isSeries => kind == MediaKind.series;
 
@@ -114,7 +140,7 @@ class Playlist {
       );
 }
 
-enum SourceType { url, file, xtream }
+enum SourceType { url, file, xtream, jellyfin, navidrome }
 
 class Source {
   Source({
@@ -124,6 +150,7 @@ class Source {
     this.url = '',
     this.username = '',
     this.password = '',
+    this.extra = '',
   });
 
   final String id;
@@ -131,7 +158,12 @@ class Source {
   final SourceType type;
   final String url;
   final String username;
+
+  /// Mot de passe Xtream, ou jeton pour Jellyfin et Navidrome.
   final String password;
+
+  /// Jellyfin : « utilisateur|appareil ». Navidrome : sel du jeton.
+  final String extra;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -140,6 +172,7 @@ class Source {
         'url': url,
         'username': username,
         'password': password,
+        'extra': extra,
       };
 
   factory Source.fromJson(Map<String, dynamic> j) => Source(
@@ -149,5 +182,6 @@ class Source {
         url: j['url'] as String,
         username: j['username'] as String,
         password: j['password'] as String,
+        extra: j['extra'] as String? ?? '',
       );
 }

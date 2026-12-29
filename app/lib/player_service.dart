@@ -23,12 +23,22 @@ class PlayerService extends ChangeNotifier {
           error = null;
           notifyListeners();
         }
+        if (position > Duration.zero) _position = position;
         if (position > const Duration(seconds: 10)) _retries = 0;
       }),
       player.stream.completed.listen((completed) {
-        if (completed) _reconnect();
+        if (completed) _onCompleted();
       }),
     ];
+    _timer = Timer.periodic(const Duration(seconds: 10), (_) {
+      final channel = _reported;
+      if (channel == null) return;
+      _report(channel.reporter?.progress(
+        channel,
+        _position,
+        !player.state.playing,
+      ));
+    });
   }
 
   final Player player = Player(
@@ -43,7 +53,13 @@ class PlayerService extends ChangeNotifier {
   late final VideoController controller;
   late final List<StreamSubscription<dynamic>> _subscriptions;
 
+  late final Timer _timer;
+
   Channel? current;
+
+  /// Élément dont le serveur attend encore l'arrêt.
+  Channel? _reported;
+  Duration _position = Duration.zero;
   List<Channel> _queue = const [];
   String? error;
   int _retries = 0;
@@ -55,13 +71,50 @@ class PlayerService extends ChangeNotifier {
   }
 
   Future<void> _open(Channel channel) async {
+    _finish();
     current = channel;
     error = null;
+    _position = channel.start;
     notifyListeners();
-    await player.open(Media(channel.url, httpHeaders: {
-      'User-Agent': defaultUserAgent,
-      ...channel.headers,
-    }));
+    await player.open(Media(
+      channel.url,
+      start: channel.start > Duration.zero ? channel.start : null,
+      httpHeaders: {
+        'User-Agent': defaultUserAgent,
+        ...channel.headers,
+      },
+    ));
+    if (!identical(channel, current) || channel.reporter == null) return;
+    _reported = channel;
+    _report(channel.reporter?.started(channel, channel.start));
+  }
+
+  void _finish() {
+    final channel = _reported;
+    _reported = null;
+    if (channel != null) {
+      _report(channel.reporter?.stopped(channel, _position));
+    }
+  }
+
+  /// Un serveur injoignable ne doit pas gêner la lecture.
+  void _report(Future<void>? request) {
+    request?.catchError((Object _) {});
+  }
+
+  Future<void> _onCompleted() async {
+    final channel = current;
+    if (channel == null) return;
+    if (channel.kind == MediaKind.live) return _reconnect();
+    // Sans lecture réelle, on n'enchaîne pas : toute la liste défilerait.
+    final played = _position > const Duration(seconds: 1);
+    _finish();
+    if (channel.autoNext && played) await step(1, wrap: false);
+  }
+
+  Future<void> seekBy(Duration offset) async {
+    final target = player.state.position + offset;
+    await player.seek(target < Duration.zero ? Duration.zero : target);
   }
 
   /// Un direct ne se termine pas : c'est une coupure, on relance trois fois.
@@ -74,7 +127,7 @@ class PlayerService extends ChangeNotifier {
     if (identical(channel, current)) await _open(channel);
   }
 
-  Future<void> step(int offset) async {
+  Future<void> step(int offset, {bool wrap = true}) async {
     final channel = current;
     if (channel == null) return;
     final playable = [
@@ -83,11 +136,13 @@ class PlayerService extends ChangeNotifier {
     ];
     final index = playable.indexWhere((c) => c.key == channel.key);
     if (index < 0) return;
+    if (!wrap && index + offset >= playable.length) return;
     _retries = 0;
     await _open(playable[(index + offset) % playable.length]);
   }
 
   Future<void> stop() async {
+    _finish();
     current = null;
     error = null;
     notifyListeners();
@@ -96,6 +151,7 @@ class PlayerService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _timer.cancel();
     for (final s in _subscriptions) {
       s.cancel();
     }

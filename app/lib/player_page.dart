@@ -3,8 +3,10 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'models.dart';
 import 'player_service.dart';
 
 /// Vidéo avec le titre et l'erreur éventuelle.
@@ -20,7 +22,7 @@ class PlayerView extends StatelessWidget {
       listenable: player,
       builder: (context, _) {
         final channel = player.current;
-        if (channel == null) {
+        if (channel == null || channel.isMusic) {
           return const Center(child: Text('Choisissez une chaîne.'));
         }
         return Column(children: [
@@ -70,29 +72,74 @@ class PlayerPage extends StatefulWidget {
 }
 
 class _PlayerPageState extends State<PlayerPage> {
-  /// Télécommande : haut/bas change de chaîne, OK met en pause.
+  /// Télécommande : OK met en pause ; haut/bas change de chaîne en direct,
+  /// gauche/droite avance ou recule dans un film.
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
+    final live = widget.player.current?.kind == MediaKind.live;
     if (key == LogicalKeyboardKey.channelUp ||
         key == LogicalKeyboardKey.pageUp ||
-        key == LogicalKeyboardKey.arrowUp) {
+        live && key == LogicalKeyboardKey.arrowUp) {
       widget.player.step(-1);
     } else if (key == LogicalKeyboardKey.channelDown ||
         key == LogicalKeyboardKey.pageDown ||
-        key == LogicalKeyboardKey.arrowDown) {
+        live && key == LogicalKeyboardKey.arrowDown) {
       widget.player.step(1);
     } else if (key == LogicalKeyboardKey.select ||
         key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.space ||
         key == LogicalKeyboardKey.mediaPlayPause) {
       widget.player.player.playOrPause();
+    } else if (!live && key == LogicalKeyboardKey.arrowLeft) {
+      widget.player.seekBy(const Duration(seconds: -10));
+    } else if (!live && key == LogicalKeyboardKey.arrowRight) {
+      widget.player.seekBy(const Duration(seconds: 10));
     } else if (key == LogicalKeyboardKey.escape) {
       Navigator.of(context).maybePop();
     } else {
       return KeyEventResult.ignored;
     }
     return KeyEventResult.handled;
+  }
+
+  void _showTracks() {
+    final player = widget.player.player;
+    String name(String id, String? title, String? language) {
+      if (id == 'auto') return 'Automatique';
+      if (id == 'no') return 'Aucun';
+      final parts = [title, language].whereType<String>().toList();
+      return parts.isEmpty ? 'Piste $id' : parts.join(' · ');
+    }
+
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: ListView(shrinkWrap: true, children: [
+          const ListTile(title: Text('Audio')),
+          for (final AudioTrack t in player.state.tracks.audio)
+            ListTile(
+              selected: t == player.state.track.audio,
+              title: Text(name(t.id, t.title, t.language)),
+              onTap: () {
+                player.setAudioTrack(t);
+                Navigator.of(context).pop();
+              },
+            ),
+          const Divider(),
+          const ListTile(title: Text('Sous-titres')),
+          for (final SubtitleTrack t in player.state.tracks.subtitle)
+            ListTile(
+              selected: t == player.state.track.subtitle,
+              title: Text(name(t.id, t.title, t.language)),
+              onTap: () {
+                player.setSubtitleTrack(t);
+                Navigator.of(context).pop();
+              },
+            ),
+        ]),
+      ),
+    );
   }
 
   @override
@@ -109,6 +156,11 @@ class _PlayerPageState extends State<PlayerPage> {
             builder: (_, __) => Text(player.current?.title ?? ''),
           ),
           actions: [
+            IconButton(
+              tooltip: 'Audio et sous-titres',
+              onPressed: _showTracks,
+              icon: const Icon(Icons.subtitles_outlined),
+            ),
             IconButton(
               tooltip: 'Précédent',
               onPressed: () => player.step(-1),

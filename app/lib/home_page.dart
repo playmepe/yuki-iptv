@@ -41,7 +41,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _openPlayer() {
-    Navigator.of(context).push(MaterialPageRoute<void>(
+    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
       builder: (_) => PlayerPage(player: player),
     ));
   }
@@ -69,7 +69,7 @@ class _HomePageState extends State<HomePage> {
           final wide = constraints.maxWidth >= 800;
           return Scaffold(
             appBar: AppBar(
-              title: Text(state.active?.name ?? 'Yuki Player'),
+              title: Text(state.active?.name ?? 'Xtream et playlists'),
               actions: [
                 IconButton(
                   tooltip: 'Actualiser',
@@ -110,11 +110,11 @@ class _HomePageState extends State<HomePage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Ajoutez une playlist ou un compte Xtream.'),
+            const Text('Connectez un compte Xtream ou une playlist M3U.'),
             const SizedBox(height: 16),
             FilledButton.icon(
               autofocus: true,
-              onPressed: _openSources,
+              onPressed: () => showAddSource(context, state),
               icon: const Icon(Icons.add),
               label: const Text('Ajouter une source'),
             ),
@@ -254,6 +254,7 @@ class ChannelLogo extends StatelessWidget {
       MediaKind.live => Icons.live_tv,
       MediaKind.movie => Icons.movie_outlined,
       MediaKind.series => Icons.video_library_outlined,
+      MediaKind.music => Icons.music_note,
     });
     return SizedBox(
       width: 44,
