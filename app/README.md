@@ -3,13 +3,14 @@
 Réécriture en Flutter de yuki-iptv pour Android (téléphone et TV), Windows et Linux.
 Les parseurs M3U et XSPF sont portés depuis le code Python de ce dépôt.
 
-## Étape 1
+## Fonctions
 
-- Playlists M3U/M3U8 et XSPF (adresse ou fichier), comptes Xtream (direct, films, séries)
-- Groupes, recherche, favoris, regroupement des séries
-- User-Agent et Referer par chaîne
+- Choix de Jellyfin, Navidrome ou Xtream au lancement, puis barre de navigation
+- Jellyfin : bibliothèques, reprise de lecture, épisodes suivants, recherche
+- Navidrome : albums, artistes, playlists, recherche, lecture en arrière-plan
+- Xtream et playlists M3U/XSPF : groupes, recherche, favoris, séries
 
-À venir : guide TV et replay, Jellyfin, Navidrome, enregistrement.
+À venir : guide TV et replay, enregistrement.
 
 ## Compiler
 
@@ -21,6 +22,7 @@ Les dossiers `android/`, `windows/` et `linux/` sont générés :
     flutter build apk --release
 
 L'application ne fournit aucune chaîne. Les identifiants Xtream sont enregistrés
-en clair dans le dossier privé de l'application : ne les ajoutez jamais au dépôt.
+en clair dans le dossier privé de l'application ; pour Jellyfin et Navidrome, seul
+un jeton est conservé. N'ajoutez jamais ces informations au dépôt.
 
 Licence : GPL-3.0-or-later, comme yuki-iptv (voir `COPYING` et `LICENSE-NOTICE.txt`).
