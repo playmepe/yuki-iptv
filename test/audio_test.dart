@@ -85,11 +85,9 @@ void main() {
     await tester.pump();
     expect(equalizer.gains.take(3), [1, -1, 0]);
 
-    await tester.ensureVisible(find.text('Rock'));
+    await tester.tap(find.text('Basses'));
     await tester.pump();
-    await tester.tap(find.text('Rock'));
-    await tester.pump();
-    expect(equalizer.preset, 'Rock');
+    expect(equalizer.preset, 'Basses');
 
     await tester.tap(find.byTooltip('Fermer'));
     await tester.pumpAndSettle();
