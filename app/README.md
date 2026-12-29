@@ -7,8 +7,23 @@ Les parseurs M3U et XSPF sont portés depuis le code Python de ce dépôt.
 
 - Choix de Jellyfin, Navidrome ou Xtream au lancement, puis barre de navigation
 - Jellyfin : bibliothèques, reprise de lecture, épisodes suivants, recherche
-- Navidrome : albums, artistes, playlists, recherche, lecture en arrière-plan
+- Navidrome : albums, artistes, recherche, lecture en arrière-plan, favoris,
+  création et modification de playlists
+- Volume réglable et manette de type Xbox sur Windows et Linux
 - Xtream et playlists M3U/XSPF : groupes, recherche, favoris, séries
+
+### Manette (Windows et Linux)
+
+| Commande | Action |
+|---|---|
+| Croix ou stick gauche | Se déplacer |
+| A / B | Valider / revenir |
+| LB / RB | Service précédent / suivant |
+| X ou Menu | Lecture / pause |
+| Y | Favori |
+| LT / RT | Titre ou chaîne précédent / suivant |
+| Stick droit | Volume (vertical), avancer ou reculer (horizontal) |
+| Affichage | Accueil |
 
 À venir : guide TV et replay, enregistrement.
 
