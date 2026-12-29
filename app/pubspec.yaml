@@ -1,7 +1,7 @@
 name: yuki_player
 description: Lecteur IPTV multiplateforme dérivé de yuki-iptv.
 publish_to: none
-version: 0.3.0+3
+version: 0.4.0+4
 
 environment:
   sdk: ">=3.5.0 <4.0.0"

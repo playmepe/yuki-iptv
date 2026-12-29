@@ -9,6 +9,8 @@ Les parseurs M3U et XSPF sont portés depuis le code Python de ce dépôt.
 - Jellyfin : bibliothèques, reprise de lecture, épisodes suivants, recherche
 - Navidrome : albums, artistes, recherche, lecture en arrière-plan, favoris,
   création et modification de playlists
+- Égaliseur dix bandes en surimpression, dans tous les services
+- Visualiseur de musique : barres, onde ou cercle
 - Volume réglable et manette de type Xbox sur Windows et Linux
 - Xtream et playlists M3U/XSPF : groupes, recherche, favoris, séries
 
@@ -24,6 +26,7 @@ Les parseurs M3U et XSPF sont portés depuis le code Python de ce dépôt.
 | LT / RT | Titre ou chaîne précédent / suivant |
 | Stick droit | Volume (vertical), avancer ou reculer (horizontal) |
 | Affichage | Accueil |
+| Clic du stick gauche | Égaliseur |
 
 À venir : guide TV et replay, enregistrement.
 
