@@ -1,0 +1,25 @@
+name: Mise en place de RATEL
+
+# Temporaire : remplace l'ancien contenu par l'archive envoyée.
+on:
+  push:
+    branches: [flutter-app]
+    paths: [".github/workflows/unpack.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mv ratel.tar.gz /tmp/
+          git ls-files -z ':!.github' | xargs -0 git rm -rq --ignore-unmatch --
+          tar -xzf /tmp/ratel.tar.gz
+          git add -A
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -qm "Restructure the project as RATEL and remove the old Python code"
+          git push
